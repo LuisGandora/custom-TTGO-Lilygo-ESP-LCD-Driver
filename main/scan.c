@@ -283,8 +283,8 @@ void app_main(void)
     ESP_ERROR_CHECK( ret );
 
     wifi_scan();
-    /* Start sniffing */    
-    sniff_start();
+    /* Start sniffing, remove if you are testing the benchmarks */    
+    // sniff_start();
     /* Test dispaly */
     display_test();
 }

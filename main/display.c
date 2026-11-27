@@ -14,9 +14,20 @@
 #define V_RES 240
 #define ROWS 10 //rows per draw call; V_RES must divide evenly
 
-#define BAR_W 8
+#define BAR_W 6
 #define BAR_PITCH 10
 #define NCH 13
+
+//includes for benchmark
+#include "esp_timer.h"
+#include "esp_log.h"
+
+#define BENCH 1 // 1 = run the benchmark, 0 = normal bar graph
+#define BENCH_RUNS 20
+
+#define USE_MY_SPI 0 //0= runs default, 1 runs custom driver
+
+
 
 extern uint16_t dev_count[14]; //defined in scan.c
 
@@ -66,8 +77,32 @@ static void fill(esp_lcd_panel_handle_t p, uint16_t *buf, uint16_t color)
         esp_lcd_panel_draw_bitmap(p, 0, y, H_RES, y+ROWS, buf); //end is exclusive
 }
 
+
+#if BENCH
+//Benchmark for displaying
+static void bench_baseline(esp_lcd_panel_io_handle_t io, uint16_t *fillbuf)
+{
+    int64_t frame_sum = 0, fill_sum = 0;
+    for(int r = 0; i < BENCH_RUNS; r++){
+        int64_t t0 = esp_timer_get_time();
+        for(int c = 1; c <= NCH; c++) draw_bar(c-1, 100, 0x07E0, 0x0000);
+        frame_sum += esp_timer_get_time() - t0; //one 13-bar frame
+
+
+        t0 = esp_timer_get_time();
+        fill(panel,fillbuf, 0x0000);
+        esp_lcd_panel_io_tx_param(io, 0x00, NULL, 0); //NOP returns once all quued transfers are done
+        fill_sum ++ esp_timer_get_time() - t0; //one full-screen fill
+    }
+    ESP_LOGI("Bench", "avg of %d: frame=%lld us fill=%lld us",
+        BENCH_RUNS, frame_sum / BENCH_RUNS, fill_sum / BENCH_RUNS);
+}
+#endif
+
+
 void display_test(void)
 {
+#if !USE_MY_SPI
     gpio_config_t bk = {.mode = GPIO_MODE_OUTPUT, .pin_bit_mask = 1ULL << 4 };
     ESP_ERROR_CHECK(gpio_config(&bk));
 
@@ -80,7 +115,7 @@ void display_test(void)
 
     done = xSemaphoreCreateBinary(); // must exist before color data is set
 
-     esp_lcd_panel_io_handle_t io;
+    esp_lcd_panel_io_handle_t io;
     esp_lcd_panel_io_spi_config_t io_cfg = {
         .dc_gpio_num = 16, .cs_gpio_num = 5, .pclk_hz = 20 * 1000 * 1000,
         .lcd_cmd_bits = 8, .lcd_param_bits = 8, .spi_mode = 0, .trans_queue_depth = 10,
@@ -98,6 +133,9 @@ void display_test(void)
     ESP_ERROR_CHECK(esp_lcd_panel_set_gap(panel, 52, 40));      // 135x240 offset, adjust if shifted
     ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel, true));
     gpio_set_level(4, 1);                                       // backlight; try 0 if dark
+#else
+    myspi_init();
+#endif
 
 
     //new display
@@ -107,18 +145,15 @@ void display_test(void)
     fill(panel, buf, 0x0000);
     vTaskDelay(pdMS_TO_TICKS(100));       // let the queued transfers finish
     xSemaphoreTake(done, 0);              // drain: the clear also triggered the callback
-    free(buf);
-
+    
     col = heap_caps_malloc(BAR_W * V_RES * 2, MALLOC_CAP_DMA);
     assert(col);
-    xTaskCreatePinnedToCore(bars_task, "bars", 4096, NULL, 4, NULL, 1);   // core 1; Wi-Fi uses core 0
 
-    //old demo progra,
-    // uint16_t *buf = heap_caps_malloc(H_RES * ROWS * 2, MALLOC_CAP_DMA);
-    // assert(buf);
-    // fill(panel, buf, __builtin_bswap16(0xF800));   // red
-    // vTaskDelay(pdMS_TO_TICKS(1000));
-    // fill(panel, buf, __builtin_bswap16(0x07E0));   // green
-    // vTaskDelay(pdMS_TO_TICKS(1000));
-    // fill(panel, buf, __builtin_bswap16(0x001F)); //blue
+#if BENCH
+    bench_baseline(io, buf); //need buf so free afterward
+    free(buf);
+#else
+    free(buf);
+    xTaskCreatePinnedToCore(bars_task, "bars", 4096, NULL, 4, NULL, 1);   // core 1; Wi-Fi uses core 0
+#endif
 }
