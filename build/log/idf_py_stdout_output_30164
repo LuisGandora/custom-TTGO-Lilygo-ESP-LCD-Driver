@@ -1,0 +1,48 @@
+Command: ninja flash
+[1/5] C:\Windows\system32\cmd.exe /C "cd /D C:\Users\pnoyb\Downloads\VSCodeProjects\HardwarePRoject\Act1_Wifi_Scan\build && C:\Espressif\tools\python\v6.1\venv\Scripts\python.exe C:/esp/v6.1/esp-idf/components/partition_table/check_sizes.py --offset 0x8000 partition --type app C:/Users/pnoyb/Downloads/VSCodeProjects/HardwarePRoject/Act1_Wifi_Scan/build/partition_table/partition-table.bin C:/Users/pnoyb/Downloads/VSCodeProjects/HardwarePRoject/Act1_Wifi_Scan/build/scan.bin"
+scan.bin binary size 0xbe2f0 bytes. Smallest app partition is 0x100000 bytes. 0x41d10 bytes (26%) free.
+[2/5] Performing build step for 'bootloader'
+[1/1] C:\Windows\system32\cmd.exe /C "cd /D C:\Users\pnoyb\Downloads\VSCodeProjects\HardwarePRoject\Act1_Wifi_Scan\build\bootloader && C:\Espressif\tools\python\v6.1\venv\Scripts\python.exe C:/esp/v6.1/esp-idf/components/partition_table/check_sizes.py --offset 0x8000 bootloader 0x1000 C:/Users/pnoyb/Downloads/VSCodeProjects/HardwarePRoject/Act1_Wifi_Scan/build/bootloader/bootloader.bin"
+Bootloader binary size 0x6640 bytes. 0x9c0 bytes (9%) free.
+[3/5] No install step for 'bootloader'
+[4/5] Completed 'bootloader'
+[4/5] Running utility command for flash
+esptool --chip esp32 -p COM3 -b 460800 --before=default-reset --after=hard-reset write-flash --flash-mode dio --flash-freq 40m --flash-size 2MB 0x1000 bootloader/bootloader.bin 0x8000 partition_table/partition-table.bin 0x10000 scan.bin --diff-with bootloader/bootloader_flashed.bin partition_table/partition-table_flashed.bin scan_flashed.bin
+esptool v5.6.0
+Serial port COM3:
+Connecting......
+Connected to ESP32 on COM3:
+Chip type:          ESP32-D0WDQ6 (revision v1.0)
+Features:           Wi-Fi, BT, Dual Core + LP Core, 240MHz, Vref calibration in eFuse, Coding Scheme None
+Crystal frequency:  40MHz
+MAC:                24:62:ab:f9:8f:38
+
+Uploading stub flasher...
+Running stub flasher...
+Stub flasher running.
+Changing baud rate to 460800...
+Changed.
+
+Configuring flash size...
+
+Writing 'bootloader/bootloader.bin' at 0x00001000...
+SHA digest in image updated.
+SHA digest in image updated.
+No changed sectors found, verifying if data is in flash...
+'bootloader/bootloader.bin' at 0x00001000 verified.
+
+Writing 'partition_table/partition-table.bin' at 0x00008000...
+No changed sectors found, verifying if data is in flash...
+'partition_table/partition-table.bin' at 0x00008000 verified.
+
+Writing 'scan.bin' at 0x00010000...
+No changed sectors found, verifying if data is in flash...
+NOTE: Data not found in flash, flashing the whole image...
+Flash will be erased from 0x00010000 to 0x000cefff...
+Compressed 778992 bytes to 510398...
+Writing at 0x0001c353  -----------------------------   3.2% 16.00kB/498.44kB [0s] Writing at 0x00023483 - ----------------------------   6.4% 32.00kB/498.44kB [0s] Writing at 0x0002e661 -- ---------------------------   9.6% 48.00kB/498.44kB [1s] Writing at 0x000344c6 --- --------------------------  12.8% 64.00kB/498.44kB [1s] Writing at 0x0003a106 ---- -------------------------  16.1% 80.00kB/498.44kB [1s] Writing at 0x0004013f ----- ------------------------  19.3% 96.00kB/498.44kB [2s] Writing at 0x000457c3 ------ -----------------------  22.5% 112.00kB/498.44kB [2s] Writing at 0x0004b111 ------- ----------------------  25.7% 128.00kB/498.44kB [3s] Writing at 0x0005082a -------- ---------------------  28.9% 144.00kB/498.44kB [3s] Writing at 0x00055fb9 --------- --------------------  32.1% 160.00kB/498.44kB [3s] Writing at 0x0005b9ac ---------- -------------------  35.3% 176.00kB/498.44kB [4s] Writing at 0x00060ecd ----------- ------------------  38.5% 192.00kB/498.44kB [4s] Writing at 0x0006645a ------------ -----------------  41.7% 208.00kB/498.44kB [5s] Writing at 0x0006c0a3 ------------- ----------------  44.9% 224.00kB/498.44kB [5s] Writing at 0x00071bb2 -------------- ---------------  48.2% 240.00kB/498.44kB [5s] Writing at 0x0007741d --------------- --------------  51.4% 256.00kB/498.44kB [6s] Writing at 0x0007cadb ---------------- -------------  54.6% 272.00kB/498.44kB [6s] Writing at 0x000825c0 ----------------- ------------  57.8% 288.00kB/498.44kB [7s] Writing at 0x00088513 ------------------ -----------  61.0% 304.00kB/498.44kB [7s] Writing at 0x0008dd7e ------------------- ----------  64.2% 320.00kB/498.44kB [7s] Writing at 0x00093925 -------------------- ---------  67.4% 336.00kB/498.44kB [8s] Writing at 0x0009973a --------------------- --------  70.6% 352.00kB/498.44kB [8s] Writing at 0x0009f22b ---------------------- -------  73.8% 368.00kB/498.44kB [9s] Writing at 0x000a4e7c ----------------------- ------  77.0% 384.00kB/498.44kB [9s] Writing at 0x000aaa2e ------------------------ -----  80.3% 400.00kB/498.44kB [9s] Writing at 0x000b0495 ------------------------- ----  83.5% 416.00kB/498.44kB [10s] Writing at 0x000b6235 -------------------------- ---  86.7% 432.00kB/498.44kB [10s] Writing at 0x000bc37b -------------------------- ---  89.9% 448.00kB/498.44kB [11s] Writing at 0x000c24b7 --------------------------- --  93.1% 464.00kB/498.44kB [11s] Writing at 0x000c7ad7 ---------------------------- -  96.3% 480.00kB/498.44kB [11s] Writing at 0x000cd1df -----------------------------   99.5% 496.00kB/498.44kB [12s] Writing at 0x000ce2f0 ------------------------------ 100.0% 498.44kB/498.44kB [12s] 
+Wrote 778992 bytes (510398 compressed) at 0x00010000 in 12.5 seconds (498.3 kbit/s).
+Verifying written data...
+Hash of data verified.
+
+Hard resetting via RTS pin...

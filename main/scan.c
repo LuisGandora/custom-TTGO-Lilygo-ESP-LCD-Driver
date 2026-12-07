@@ -284,7 +284,7 @@ void app_main(void)
 
     wifi_scan();
     /* Start sniffing, remove if you are testing the benchmarks */    
-    // sniff_start();
+    //sniff_start();
     /* Test dispaly */
     display_test();
 }
