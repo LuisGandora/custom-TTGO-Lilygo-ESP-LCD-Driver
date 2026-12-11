@@ -40,7 +40,7 @@ static esp_lcd_panel_io_handle_t io; // local in dispaly_test the bench needs it
 static uint16_t *fillbuf; // esp_lcd fill strip
 
 
-extern uint16_t dev_count[14]; //defined in scan.c
+static uint16_t dev_count[14] = { 0, 3, 1, 4, 2, 5, 7, 2, 1, 3, 4, 6, 2, 1 }; //defined in scan.c
 
 
 static SemaphoreHandle_t done; //given when a color transfer finishes
@@ -275,3 +275,5 @@ void display_test(void)
     xTaskCreatePinnedToCore(bars_task, "bars", 4096, NULL, 4, NULL, 1);
 #endif
 }
+
+void app_main(void) { display_test(); }
