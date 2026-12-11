@@ -282,9 +282,9 @@ void app_main(void)
     }
     ESP_ERROR_CHECK( ret );
 
-    wifi_scan();
+    //wifi_scan(); //turned off for the wifi setup, setup later if you want default
     /* Start sniffing, remove if you are testing the benchmarks */    
-    //sniff_start();
+    //sniff_start(); //turned off for the test cases
     /* Test dispaly */
     display_test();
 }

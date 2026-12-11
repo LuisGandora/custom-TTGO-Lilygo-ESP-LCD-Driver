@@ -1,12 +1,34 @@
 #include "myspi.h"
 #include "esp_private/periph_ctrl.h"
 #include "driver/gpio.h"
-#include "driver/spi_master.h"
+#include "driver/spi_master.h"          // SPI2_HOST
 #include "esp_rom_gpio.h"
 #include "soc/gpio_sig_map.h"
 #include "soc/spi_struct.h"
+#include "soc/spi_reg.h"                // SPI_AHBM_RST, SPI_AHBM_FIFO_RST
+#include "soc/dport_reg.h"
+#include "esp_rom_lldesc.h"
+#include "esp_intr_alloc.h"
+#include "esp_attr.h"                   // IRAM_ATTR
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include <string.h>
+#include <stdbool.h>
 
+//Now allocate the ISR
+static intr_handle_t intr;
+static SemaphoreHandle_t spi_done;
+static volatile bool busy;
+static lldesc_t desc; //static = internal DRAM so DMAcapapble one is enough for <= 4092 bytes
+
+static void IRAM_ATTR spi2_isr(void *arg)
+{
+    BaseType_t woken = pdFALSE;
+    SPI2.slave.trans_inten = 0; //one-shot so polled transfers dont trigger
+    SPI2.slave.trans_done = 0; //clear flag or interrupt re-fires
+    xSemaphoreGiveFromISR(spi_done, &woken);
+    if(woken) portYIELD_FROM_ISR();
+}
 
 void myspi_init()
 {
@@ -62,6 +84,27 @@ void myspi_init()
         //    = fapb / ((clkdiv_pre + 1) * (clkcnt_n + 1))
 
     SPI2.slave.trans_inten = 0;//leave SPI interrupts disabled for now   
+
+    //Added, for DMA setup
+    DPORT_SET_PERI_REG_MASK(DPORT_PERIP_CLK_EN_REG, DPORT_SPI_DMA_CLK_EN);
+    DPORT_SET_PERI_REG_MASK(DPORT_PERIP_RST_EN_REG, DPORT_SPI_DMA_RST);
+    DPORT_CLEAR_PERI_REG_MASK(DPORT_PERIP_RST_EN_REG, DPORT_SPI_DMA_RST);
+    DPORT_SET_PERI_REG_BITS(DPORT_SPI_DMA_CHAN_SEL_REG, 3, 1, SPI2_HOST * 2); //DMA channel 1
+
+    //InterruptL: semaphore first, then the ISR enabled per DMA transfer
+    spi_done = xSemaphoreCreateBinary();
+    ESP_ERROR_CHECK(esp_intr_alloc(ETS_SPI2_INTR_SOURCE, ESP_INTR_FLAG_IRAM, spi2_isr, NULL, &intr));
+    SPI2.slave.trans_inten = 0; //Enable the done interrupt
+
+}
+
+//Block until the DMA transfer in flight has finished then release CS
+void myspi_wait(void)
+{
+    if(!busy) return;
+    xSemaphoreTake(spi_done, portMAX_DELAY);
+    gpio_set_level(5,1); //CS high ony after the last bit left
+    busy = false;
 }
 
 //Part 5 send bytes by polling
@@ -83,6 +126,7 @@ static void send_polled(const uint8_t *d, size_t n) // n <= 64 (for 64 bytes)
 //More phase 5 myspi_cmd an myspi_data
 void myspi_cmd(uint8_t cmd) //For stuff like AT
 {
+    myspi_wait();//New wait for DMA transfers
     gpio_set_level(5, 0);  // CS low to turn on
     gpio_set_level(16, 0); // DC low = command
     send_polled(&cmd, 1); 
@@ -92,21 +136,45 @@ void myspi_cmd(uint8_t cmd) //For stuff like AT
 
 void myspi_data(const uint8_t *d, size_t n)
 {
+    myspi_wait();
     gpio_set_level(5,0); //cs low to turn on
     gpio_set_level(16,1); //DC high = data
     send_polled(d, n);
     gpio_set_level(5,1); //cs high
 }
 
-// void myspi_wait(void) //Make it wait for 10 ms I guess, use esp_handler_timer
-// {
-//     // esp_timer_handle_t timer0;
-//     // esp_timer_create_args_t argTime = {
-//     //     name = "Bonny",
-//     //     skip_unhandled_events = true;
-//     // };
-//     // esp_timer_create(argTime, timer0);
-//     // esp_timer_start_once(timer0, 10000); //10000 us = 10 ms
-//     // esp_timer_stop();
-// }
+
+//New fucntion for DMA setup
+void myspi_pixels(const void *buf, size_t bytes) //Bytes in multipls of 4 <= 4092
+{
+    myspi_wait();
+    desc.size = desc.length = bytes;
+    desc.offset = 0; desc.sosf = 0;
+    desc.eof = 1; desc.owner = 1; // last descriptor, hardware owns it
+    desc.buf = buf; desc.empty = 0; //no next descriptor
+
+    gpio_set_level(5,0); //CS low
+    gpio_set_level(16,1); //DC high - data
+
+    SPI2.dma_conf.val |= (SPI_AHBM_RST | SPI_AHBM_FIFO_RST);
+    SPI2.dma_conf.val &= ~(SPI_AHBM_RST | SPI_AHBM_FIFO_RST);
+    SPI2.dma_conf.out_rst = 1; SPI2.dma_conf.out_rst = 0;
+    SPI2.dma_out_link.addr = (uint32_t)&desc & 0xFFFFF;
+    SPI2.dma_out_link.start = 1;
+
+    SPI2.mosi_dlen.usr_mosi_dbitlen = bytes * 8-1;
+    SPI2.slave.trans_done = 0;
+
+    //Normal method
+    // SPI2.cmd.usr = 1;
+    // while(!SPI2.slave.trans_done) {}
+    // SPI2.slave.trans_done = 0;
+    // gpio_set_level(5,1); //CS high
+
+    //Interrupt method
+    SPI2.slave.trans_inten = 1; // interrupt at the end of this transfer 
+    busy = true;
+    SPI2.cmd.usr = 1; //start: ISR fires when done
+}
+
 
